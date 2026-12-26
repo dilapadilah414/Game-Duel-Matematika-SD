@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duel Matematika SD - Batu Gunting Kertas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for playful, legible kids typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for sound effects (no external audio files) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Bubble 3D Button Effects */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+
+        /* Animations */
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes pop-in {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Smooth character movement on board */
+        .player-token {
+            transition: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Custom Board Box */
+        .board-tile {
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.12);
+        }
+
+        /* Rotate prompt overlay for portrait phones */
+        #rotateOverlay {
+            display: none;
+        }
+        @media screen and (max-width: 768px) and (orientation: portrait) {
+            #rotateOverlay {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2 sm:p-4 text-slate-800">
+
+    <!-- Rotate Device Overlay (Portrait Mobile) -->
+    <div id="rotateOverlay" class="fixed inset-0 z-50 bg-indigo-900/95 text-white flex-col items-center justify-center p-6 text-center backdrop-blur-md">
+        <div class="text-6xl mb-4 animate-bounce">📱🔄</div>
+        <h2 class="text-2xl font-bold mb-2">Putar Layar HP Kamu!</h2>
+        <p class="text-indigo-200 text-sm max-w-xs">
+            Gunakan posisi <b>Landscape (Mendatar)</b> agar papan permainan 10 kotak terlihat lebih jelas dan seru untuk dimainkan berdua!
+        </p>
+    </div>
+
+    <!-- Header -->
+    <header class="w-full max-w-5xl flex flex-wrap items-center justify-between bg-white/80 backdrop-blur-md rounded-3xl px-5 py-3 shadow-lg border-4 border-white mb-3">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl sm:text-4xl">⚔️</span>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-indigo-700 leading-tight">Duel Matematika SD</h1>
+                <p class="text-xs sm:text-sm text-slate-500 font-medium">Penjumlahan • Pengurangan • Perkalian • Pembagian</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 mt-2 sm:mt-0">
+            <button id="soundToggle" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold px-3 py-1.5 rounded-2xl text-sm flex items-center gap-1" title="Suara">
+                <span id="soundIcon">🔊</span> <span class="hidden sm:inline">Suara</span>
+            </button>
+            <button id="resetGameBtn" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white font-bold px-3 py-1.5 rounded-2xl text-sm flex items-center gap-1">
+                <span>🔄</span> Ulang
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="w-full max-w-5xl flex-1 flex flex-col items-center justify-center gap-4">
+
+        <!-- Status Banner -->
+        <div id="statusBanner" class="w-full bg-indigo-600 text-white text-center py-2.5 px-4 rounded-2xl shadow-md font-bold text-base sm:text-lg border-2 border-indigo-400">
+            Atur nama & karakter pemain dulu, lalu mulai bermain!
+        </div>
+
+        <!-- Players Score & Info Row -->
+        <div class="w-full grid grid-cols-2 gap-3 sm:gap-6">
+            <!-- Player Left (Biru) -->
+            <div id="cardLeft" class="bg-blue-500/90 text-white rounded-3xl p-3 sm:p-4 shadow-lg border-4 border-white flex items-center gap-3 transition-all">
+                <div id="avatarLeft" class="text-4xl sm:text-5xl bg-white/25 rounded-2xl p-2 animate-bounce-slow">👦🏻</div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs uppercase tracking-wider font-bold text-blue-100">Pemain Kiri (Biru)</div>
+                    <div id="nameLeftDisplay" class="text-lg sm:text-xl font-bold truncate">Raka</div>
+                    <div class="text-xs sm:text-sm font-semibold bg-blue-700/50 rounded-xl px-2 py-0.5 inline-block mt-1">
+                        Kotak: <span id="posLeftText">1</span> / 10
+                    </div>
+                </div>
+            </div>
+
+            <!-- Player Right (Merah) -->
+            <div id="cardRight" class="bg-rose-500/90 text-white rounded-3xl p-3 sm:p-4 shadow-lg border-4 border-white flex items-center gap-3 flex-row-reverse text-right transition-all">
+                <div id="avatarRight" class="text-4xl sm:text-5xl bg-white/25 rounded-2xl p-2 animate-bounce-slow">👧🏻</div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs uppercase tracking-wider font-bold text-rose-100">Pemain Kanan (Merah)</div>
+                    <div id="nameRightDisplay" class="text-lg sm:text-xl font-bold truncate">Sinta</div>
+                    <div class="text-xs sm:text-sm font-semibold bg-rose-700/50 rounded-xl px-2 py-0.5 inline-block mt-1">
+                        Kotak: <span id="posRightText">10</span> / 10
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 10-Tile Game Board -->
+        <section class="w-full bg-white/90 rounded-3xl p-3 sm:p-5 shadow-xl border-4 border-white">
+            <div class="flex items-center justify-between mb-2 px-1">
+                <span class="text-xs sm:text-sm font-bold text-blue-600">Start Kiri (1) ➔</span>
+                <span id="faceOffBadge" class="hidden text-xs sm:text-sm font-bold bg-amber-400 text-amber-950 px-3 py-0.5 rounded-full animate-pulse shadow">
+                    ⚡ BERHADAPAN!
+                </span>
+                <span class="text-xs sm:text-sm font-bold text-rose-600">⬅ Start Kanan (10)</span>
+            </div>
+            <div id="board" class="grid grid-cols-10 gap-1 sm:gap-2 w-full">
+                <!-- 10 tiles injected by JS -->
+            </div>
+        </section>
+
+        <!-- Dynamic Interaction Area: Setup OR RPS OR Quiz OR Winner -->
+        <section class="w-full bg-white/95 rounded-3xl p-4 sm:p-6 shadow-xl border-4 border-indigo-200 min-h-[260px] flex flex-col items-center justify-center">
+
+            <!-- 0. Setup Player Phase -->
+            <div id="setupPhase" class="w-full flex flex-col items-center animate-pop-in">
+                <h2 class="text-xl sm:text-2xl font-bold text-indigo-700 mb-1 text-center">Pengaturan Pemain</h2>
+                <p class="text-sm text-slate-600 mb-4 text-center">Masukkan nama dan pilih karakter untuk kedua pemain.</p>
+
+                <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+                    <!-- Left Player Setup -->
+                    <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-4 flex flex-col gap-3">
+                        <div class="font-bold text-blue-700 text-center">Pemain Kiri (Biru)</div>
+                        <input id="inputLeftName" type="text" placeholder="Nama Pemain Kiri" value="Raka" maxlength="14"
+                            class="w-full px-3 py-2 rounded-xl border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold text-center text-slate-700">
+                        <div class="flex gap-2 justify-center">
+                            <button type="button" onclick="selectGender('left', 'boy')" id="leftBoyBtn"
+                                class="btn-3d flex-1 bg-blue-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-blue-300">
+                                <span>👦🏻</span> Laki-laki
+                            </button>
+                            <button type="button" onclick="selectGender('left', 'girl')" id="leftGirlBtn"
+                                class="btn-3d flex-1 bg-white text-blue-700 border-2 border-blue-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1">
+                                <span>👧🏻</span> Perempuan
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Player Setup -->
+                    <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 flex flex-col gap-3">
+                        <div class="font-bold text-rose-700 text-center">Pemain Kanan (Merah)</div>
+                        <input id="inputRightName" type="text" placeholder="Nama Pemain Kanan" value="Sinta" maxlength="14"
+                            class="w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-500 font-bold text-center text-slate-700">
+                        <div class="flex gap-2 justify-center">
+                            <button type="button" onclick="selectGender('right', 'boy')" id="rightBoyBtn"
+                                class="btn-3d flex-1 bg-white text-rose-700 border-2 border-rose-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1">
+                                <span>👦🏻</span> Laki-laki
+                            </button>
+                            <button type="button" onclick="selectGender('right', 'girl')" id="rightGirlBtn"
+                                class="btn-3d flex-1 bg-rose-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-rose-300">
+                                <span>👧🏻</span> Perempuan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Question Type Selection -->
+                <div class="w-full max-w-2xl mt-4 bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3 sm:p-4">
+                    <div class="font-bold text-indigo-700 text-center text-sm sm:text-base mb-2.5">Pilih Jenis Pertanyaan:</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <button type="button" onclick="selectQuestionType('mix')" data-qtype="mix"
+                            class="qtype-btn btn-3d bg-indigo-600 text-white ring-4 ring-indigo-300 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            🎲 Campuran
+                        </button>
+                        <button type="button" onclick="selectQuestionType('+')" data-qtype="+"
+                            class="qtype-btn btn-3d bg-white text-indigo-700 border-2 border-indigo-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            ➕ Tambah
+                        </button>
+                        <button type="button" onclick="selectQuestionType('-')" data-qtype="-"
+                            class="qtype-btn btn-3d bg-white text-indigo-700 border-2 border-indigo-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            ➖ Kurang
+                        </button>
+                        <button type="button" onclick="selectQuestionType('×')" data-qtype="×"
+                            class="qtype-btn btn-3d bg-white text-indigo-700 border-2 border-indigo-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                            ✖️ Kali
+                        </button>
+                        <button type="button" onclick="selectQuestionType('÷')" data-qtype="÷"
+                            class="qtype-btn btn-3d bg-white text-indigo-700 border-2 border-indigo-200 font-bold py-2 px-2 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1 col-span-2 sm:col-span-1">
+                            ➗ Bagi
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="startGameFromSetup()" class="mt-5 btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-8 py-3 rounded-2xl text-lg flex items-center gap-2">
+                    MULAI BERMAIN! 🚀
+                </button>
+            </div>
+
+            <!-- 1. Rock Paper Scissors Phase -->
+            <div id="rpsPhase" class="hidden w-full flex-col items-center animate-pop-in">
+                <h2 class="text-xl sm:text-2xl font-bold text-indigo-700 mb-1 text-center">Batu, Kertas, Gunting!</h2>
+                <p id="rpsSubtitle" class="text-sm text-slate-600 mb-4 text-center">Menentukan siapa yang jalan lebih dulu. Pilih untuk masing-masing pemain!</p>
+
+                <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+                    <!-- Left Player Choice -->
+                    <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-3 flex flex-col items-center">
+                        <span id="rpsLeftLabel" class="font-bold text-blue-700 mb-2">👦🏻 Raka (Kiri)</span>
+                        <div class="flex gap-2">
+                            <button onclick="selectRPS('left', 'batu')" class="rps-btn-left btn-3d bg-white hover:bg-blue-100 border-2 border-blue-300 rounded-2xl p-3 text-3xl" data-choice="batu" title="Batu">✊</button>
+                            <button onclick="selectRPS('left', 'kertas')" class="rps-btn-left btn-3d bg-white hover:bg-blue-100 border-2 border-blue-300 rounded-2xl p-3 text-3xl" data-choice="kertas" title="Kertas">✋</button>
+                            <button onclick="selectRPS('left', 'gunting')" class="rps-btn-left btn-3d bg-white hover:bg-blue-100 border-2 border-blue-300 rounded-2xl p-3 text-3xl" data-choice="gunting" title="Gunting">✌️</button>
+                        </div>
+                        <span id="leftChoiceLabel" class="text-xs font-bold text-blue-600 mt-2">Belum memilih</span>
+                    </div>
+
+                    <!-- Right Player Choice -->
+                    <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3 flex flex-col items-center">
+                        <span id="rpsRightLabel" class="font-bold text-rose-700 mb-2">👧🏻 Sinta (Kanan)</span>
+                        <div class="flex gap-2">
+                            <button onclick="selectRPS('right', 'batu')" class="rps-btn-right btn-3d bg-white hover:bg-rose-100 border-2 border-rose-300 rounded-2xl p-3 text-3xl" data-choice="batu" title="Batu">✊</button>
+                            <button onclick="selectRPS('right', 'kertas')" class="rps-btn-right btn-3d bg-white hover:bg-rose-100 border-2 border-rose-300 rounded-2xl p-3 text-3xl" data-choice="kertas" title="Kertas">✋</button>
+                            <button onclick="selectRPS('right', 'gunting')" class="rps-btn-right btn-3d bg-white hover:bg-rose-100 border-2 border-rose-300 rounded-2xl p-3 text-3xl" data-choice="gunting" title="Gunting">✌️</button>
+                        </div>
+                        <span id="rightChoiceLabel" class="text-xs font-bold text-rose-600 mt-2">Belum memilih</span>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex flex-col items-center gap-2">
+                    <button id="battleRpsBtn" onclick="resolveRPS()" class="btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-8 py-3 rounded-2xl text-lg disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                        ADU SUIT! ⚡
+                    </button>
+                    <p id="rpsResultText" class="text-base font-bold text-amber-600 min-h-[24px]"></p>
+                </div>
+            </div>
+
+            <!-- 2. Math Quiz Phase -->
+            <div id="quizPhase" class="hidden w-full flex-col items-center animate-pop-in">
+                <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div id="turnBadge" class="font-bold text-base sm:text-lg px-4 py-1.5 rounded-full text-white bg-blue-600 shadow">
+                        Giliran: Raka (Kiri)
+                    </div>
+                    <!-- 30s Timer -->
+                    <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full border-2 border-slate-200">
+                        <span class="text-lg">⏱️</span>
+                        <span id="timerText" class="font-bold text-xl text-indigo-700 w-8 text-center">30</span>
+                        <span class="text-xs font-bold text-slate-500">detik</span>
+                    </div>
+                </div>
+
+                <!-- Timer Progress Bar -->
+                <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden mb-4">
+                    <div id="timerBar" class="h-full bg-emerald-500 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+                </div>
+
+                <!-- Question Display -->
+                <div class="bg-indigo-50 border-4 border-indigo-200 rounded-3xl px-6 py-4 mb-4 text-center w-full max-w-md shadow-inner">
+                    <span id="questionCategory" class="text-xs font-bold uppercase tracking-widest text-indigo-500">Penjumlahan</span>
+                    <div id="questionText" class="text-4xl sm:text-5xl font-bold text-indigo-900 mt-1">12 + 8 = ?</div>
+                </div>
+
+                <!-- Answer Choices Grid -->
+                <div id="choicesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-2xl">
+                    <!-- Buttons injected by JS -->
+                </div>
+
+                <!-- Feedback message inside quiz -->
+                <div id="quizFeedback" class="mt-4 text-center font-bold text-lg min-h-[28px]"></div>
+            </div>
+
+            <!-- 3. Winner Phase -->
+            <div id="winnerPhase" class="hidden w-full flex-col items-center text-center animate-pop-in py-4">
+                <div class="text-7xl mb-2 animate-bounce">🏆</div>
+                <h2 id="winnerTitle" class="text-3xl sm:text-4xl font-bold text-indigo-700">Raka Menang!</h2>
+                <p class="text-slate-600 mt-2 mb-6 text-base sm:text-lg">Hebat sekali! Kamu berhasil mencapai kotak lawan lebih dulu!</p>
+                <button onclick="resetGame()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-8 py-3 rounded-2xl text-xl">
+                    Main Lagi 🎮
+                </button>
+            </div>
+
+        </section>
+
+        <!-- Quick Rules Footer -->
+        <footer class="w-full max-w-5xl text-center text-xs sm:text-sm text-slate-600 bg-white/60 rounded-2xl px-4 py-2 border border-white">
+            <b>Aturan:</b> Jawab benar = maju 1 kotak. Salah / waktu habis = diam di start (atau mundur 1 kotak). Jika sudah <b>berhadapan</b>, benar = maju & lawan mundur, salah = mundur & lawan maju!
+        </footer>
+    </main>
+
+    <script>
+        // ===========================
+        // SOUND EFFECTS & BACKSOUND (Tone.js)
+        // ===========================
+        let soundEnabled = true;
+        let synth = null;
+        let bgmSynth = null;
+        let bgmLoop = null;
+        let isBgmStarted = false;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                bgmSynth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.05, decay: 0.2, sustain: 0.2, release: 0.4 },
+                    volume: -18
+                }).toDestination();
+            }
+        }
+
+        function startBacksound() {
+            if (!soundEnabled || isBgmStarted || typeof Tone === 'undefined') return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                // Cheerful simple melody for kids
+                const melody = [
+                    'C4', 'E4', 'G4', 'E4',
+                    'F4', 'A4', 'G4', 'E4',
+                    'C4', 'D4', 'E4', 'C4',
+                    'D4', 'G4', 'C5', null
+                ];
+                let step = 0;
+                bgmLoop = new Tone.Loop((time) => {
+                    if (!soundEnabled) return;
+                    const note = melody[step % melody.length];
+                    if (note) {
+                        bgmSynth.triggerAttackRelease(note, '8n', time);
+                    }
+                    step++;
+                }, '4n');
+                Tone.Transport.bpm.value = 115;
+                bgmLoop.start(0);
+                Tone.Transport.start();
+                isBgmStarted = true;
+            } catch (e) {
+                // Silent fail if audio blocked
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.1);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.2);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease('G3', '8n', now);
+                    synth.triggerAttackRelease('D3', '4n', now + 0.15);
+                } else if (type === 'win') {
+                    ['C5', 'E5', 'G5', 'C6'].forEach((note, idx) => {
+                        synth.triggerAttackRelease(note, '8n', now + idx * 0.12);
+                    });
+                } else if (type === 'tick') {
+                    synth.triggerAttackRelease('A4', '32n', now, 0.2);
+                }
+            } catch (e) {
+                // Silent fail if audio blocked
+            }
+        }
+
+        document.getElementById('soundToggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (typeof Tone !== 'undefined') {
+                if (soundEnabled) {
+                    if (!isBgmStarted) startBacksound();
+                    else Tone.Transport.start();
+                } else {
+                    Tone.Transport.pause();
+                }
+            }
+        });
+
+        // ===========================
+        // GAME STATE & PLAYER PROFILES
+        // ===========================
+        const TOTAL_TILES = 10;
+        let posLeft = 1;   // Starts at tile 1 (leftmost), wants to reach tile 10
+        let posRight = 10; // Starts at tile 10 (rightmost), wants to reach tile 1
+
+        let playerLeft = { name: 'Raka', gender: 'boy', avatar: '👦🏻' };
+        let playerRight = { name: 'Sinta', gender: 'girl', avatar: '👧🏻' };
+
+        let rpsLeft = null;
+        let rpsRight = null;
+        let currentTurn = null; // 'left' or 'right'
+        let selectedQuestionType = 'mix'; // 'mix', '+', '-', '×', '÷'
+
+        let timerInterval = null;
+        let timeLeft = 30;
+        let currentCorrectAnswer = null;
+        let isAnsweringLocked = false;
+
+        // DOM Elements
+        const boardEl = document.getElementById('board');
+        const statusBanner = document.getElementById('statusBanner');
+        const setupPhase = document.getElementById('setupPhase');
+        const rpsPhase = document.getElementById('rpsPhase');
+        const quizPhase = document.getElementById('quizPhase');
+        const winnerPhase = document.getElementById('winnerPhase');
+        const faceOffBadge = document.getElementById('faceOffBadge');
+        const cardLeft = document.getElementById('cardLeft');
+        const cardRight = document.getElementById('cardRight');
+
+        // ===========================
+        // SETUP PLAYERS
+        // ===========================
+        function selectQuestionType(type) {
+            playSound('click');
+            selectedQuestionType = type;
+            document.querySelectorAll('.qtype-btn').forEach(btn => {
+                if (btn.dataset.qtype === type) {
+                    btn.classList.remove('bg-white', 'text-indigo-700', 'border-2', 'border-indigo-200');
+                    btn.classList.add('bg-indigo-600', 'text-white', 'ring-4', 'ring-indigo-300');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'ring-4', 'ring-indigo-300');
+                    btn.classList.add('bg-white', 'text-indigo-700', 'border-2', 'border-indigo-200');
+                }
+            });
+        }
+
+        function selectGender(side, gender) {
+            playSound('click');
+            const avatar = gender === 'boy' ? '👦🏻' : '👧🏻';
+            if (side === 'left') {
+                playerLeft.gender = gender;
+                playerLeft.avatar = avatar;
+                document.getElementById('leftBoyBtn').className = gender === 'boy'
+                    ? 'btn-3d flex-1 bg-blue-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-blue-300'
+                    : 'btn-3d flex-1 bg-white text-blue-700 border-2 border-blue-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1';
+                document.getElementById('leftGirlBtn').className = gender === 'girl'
+                    ? 'btn-3d flex-1 bg-blue-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-blue-300'
+                    : 'btn-3d flex-1 bg-white text-blue-700 border-2 border-blue-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1';
+            } else {
+                playerRight.gender = gender;
+                playerRight.avatar = avatar;
+                document.getElementById('rightBoyBtn').className = gender === 'boy'
+                    ? 'btn-3d flex-1 bg-rose-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-rose-300'
+                    : 'btn-3d flex-1 bg-white text-rose-700 border-2 border-rose-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1';
+                document.getElementById('rightGirlBtn').className = gender === 'girl'
+                    ? 'btn-3d flex-1 bg-rose-500 text-white font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1 ring-4 ring-rose-300'
+                    : 'btn-3d flex-1 bg-white text-rose-700 border-2 border-rose-300 font-bold py-2 px-3 rounded-xl text-sm flex items-center justify-center gap-1';
+            }
+            updatePlayerUI();
+        }
+
+        function updatePlayerUI() {
+            document.getElementById('nameLeftDisplay').textContent = playerLeft.name;
+            document.getElementById('avatarLeft').textContent = playerLeft.avatar;
+            document.getElementById('rpsLeftLabel').textContent = `${playerLeft.avatar} ${playerLeft.name} (Kiri)`;
+
+            document.getElementById('nameRightDisplay').textContent = playerRight.name;
+            document.getElementById('avatarRight').textContent = playerRight.avatar;
+            document.getElementById('rpsRightLabel').textContent = `${playerRight.avatar} ${playerRight.name} (Kanan)`;
+            renderBoard();
+        }
+
+        function startGameFromSetup() {
+            const leftVal = document.getElementById('inputLeftName').value.trim();
+            const rightVal = document.getElementById('inputRightName').value.trim();
+            playerLeft.name = leftVal || 'Raka';
+            playerRight.name = rightVal || 'Sinta';
+
+            updatePlayerUI();
+            startBacksound();
+            playSound('correct');
+
+            setupPhase.classList.add('hidden');
+            rpsPhase.classList.remove('hidden');
+            rpsPhase.classList.add('flex');
+            statusBanner.textContent = 'Selamat datang! Mari mulai dengan Batu, Kertas, Gunting!';
+        }
+
+        // ===========================
+        // INITIALIZE & RENDER BOARD
+        // ===========================
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            const isFacing = (posRight - posLeft) === 1;
+
+            if (isFacing) {
+                faceOffBadge.classList.remove('hidden');
+            } else {
+                faceOffBadge.classList.add('hidden');
+            }
+
+            for (let i = 1; i <= TOTAL_TILES; i++) {
+                const tile = document.createElement('div');
+                let bgClass = 'bg-slate-100 border-slate-300';
+                if (i === 1) bgClass = 'bg-blue-100 border-blue-400';
+                if (i === TOTAL_TILES) bgClass = 'bg-rose-100 border-rose-400';
+
+                tile.className = `board-tile relative aspect-square rounded-xl sm:rounded-2xl border-2 sm:border-4 flex flex-col items-center justify-center ${bgClass}`;
+
+                // Tile number
+                const numSpan = document.createElement('span');
+                numSpan.className = 'absolute top-0.5 left-1 text-[10px] sm:text-xs font-bold text-slate-400';
+                numSpan.textContent = i;
+                tile.appendChild(numSpan);
+
+                // Player tokens
+                const tokenContainer = document.createElement('div');
+                tokenContainer.className = 'flex items-center justify-center z-10';
+
+                if (posLeft === i) {
+                    const leftToken = document.createElement('div');
+                    leftToken.className = 'player-token text-2xl sm:text-4xl drop-shadow-md transform hover:scale-110';
+                    leftToken.innerHTML = playerLeft.avatar;
+                    tokenContainer.appendChild(leftToken);
+                }
+
+                if (posRight === i) {
+                    const rightToken = document.createElement('div');
+                    rightToken.className = 'player-token text-2xl sm:text-4xl drop-shadow-md transform hover:scale-110';
+                    rightToken.innerHTML = playerRight.avatar;
+                    tokenContainer.appendChild(rightToken);
+                }
+
+                tile.appendChild(tokenContainer);
+                boardEl.appendChild(tile);
+            }
+
+            document.getElementById('posLeftText').textContent = posLeft;
+            document.getElementById('posRightText').textContent = posRight;
+
+            // Highlight active player card
+            if (currentTurn === 'left') {
+                cardLeft.classList.add('ring-4', 'ring-amber-400', 'scale-[1.02]');
+                cardRight.classList.remove('ring-4', 'ring-amber-400', 'scale-[1.02]');
+            } else if (currentTurn === 'right') {
+                cardRight.classList.add('ring-4', 'ring-amber-400', 'scale-[1.02]');
+                cardLeft.classList.remove('ring-4', 'ring-amber-400', 'scale-[1.02]');
+            } else {
+                cardLeft.classList.remove('ring-4', 'ring-amber-400', 'scale-[1.02]');
+                cardRight.classList.remove('ring-4', 'ring-amber-400', 'scale-[1.02]');
+            }
+        }
+
+        // ===========================
+        // ROCK PAPER SCISSORS (SUIT)
+        // ===========================
+        function selectRPS(player, choice) {
+            playSound('click');
+            const emojiMap = { batu: '✊ Batu', kertas: '✋ Kertas', gunting: '✌️ Gunting' };
+
+            if (player === 'left') {
+                rpsLeft = choice;
+                document.getElementById('leftChoiceLabel').textContent = 'Siap: ' + emojiMap[choice];
+                document.querySelectorAll('.rps-btn-left').forEach(btn => {
+                    btn.classList.toggle('bg-blue-200', btn.dataset.choice === choice);
+                    btn.classList.toggle('ring-4', btn.dataset.choice === choice);
+                    btn.classList.toggle('ring-blue-500', btn.dataset.choice === choice);
+                });
+            } else {
+                rpsRight = choice;
+                document.getElementById('rightChoiceLabel').textContent = 'Siap: ' + emojiMap[choice];
+                document.querySelectorAll('.rps-btn-right').forEach(btn => {
+                    btn.classList.toggle('bg-rose-200', btn.dataset.choice === choice);
+                    btn.classList.toggle('ring-4', btn.dataset.choice === choice);
+                    btn.classList.toggle('ring-rose-500', btn.dataset.choice === choice);
+                });
+            }
+
+            document.getElementById('battleRpsBtn').disabled = !(rpsLeft && rpsRight);
+            document.getElementById('rpsResultText').textContent = '';
+        }
+
+        function resolveRPS() {
+            if (!rpsLeft || !rpsRight) return;
+            const resText = document.getElementById('rpsResultText');
+
+            if (rpsLeft === rpsRight) {
+                playSound('wrong');
+                resText.textContent = 'SERI! Ayo pilih lagi!';
+                resText.className = 'text-base font-bold text-amber-600 animate-shake';
+                rpsLeft = null;
+                rpsRight = null;
+                document.getElementById('leftChoiceLabel').textContent = 'Belum memilih';
+                document.getElementById('rightChoiceLabel').textContent = 'Belum memilih';
+                document.querySelectorAll('.rps-btn-left, .rps-btn-right').forEach(btn => {
+                    btn.classList.remove('bg-blue-200', 'bg-rose-200', 'ring-4', 'ring-blue-500', 'ring-rose-500');
+                });
+                document.getElementById('battleRpsBtn').disabled = true;
+                return;
+            }
+
+            const leftWins = (
+                (rpsLeft === 'batu' && rpsRight === 'gunting') ||
+                (rpsLeft === 'kertas' && rpsRight === 'batu') ||
+                (rpsLeft === 'gunting' && rpsRight === 'kertas')
+            );
+
+            playSound('correct');
+            if (leftWins) {
+                currentTurn = 'left';
+                resText.textContent = `${playerLeft.name} (Kiri) Menang Suit! Jalan duluan!`;
+                resText.className = 'text-base font-bold text-blue-600';
+                statusBanner.textContent = `${playerLeft.name} menang Suit! Giliran ${playerLeft.name} menjawab soal pertama.`;
+            } else {
+                currentTurn = 'right';
+                resText.textContent = `${playerRight.name} (Kanan) Menang Suit! Jalan duluan!`;
+                resText.className = 'text-base font-bold text-rose-600';
+                statusBanner.textContent = `${playerRight.name} menang Suit! Giliran ${playerRight.name} menjawab soal pertama.`;
+            }
+
+            document.getElementById('battleRpsBtn').disabled = true;
+
+            setTimeout(() => {
+                rpsPhase.classList.add('hidden');
+                quizPhase.classList.remove('hidden');
+                quizPhase.classList.add('flex');
+                startTurn();
+            }, 1300);
+        }
+
+        // ===========================
+        // MATH QUESTION GENERATOR (SD Level)
+        // ===========================
+        function generateQuestion() {
+            const ops = ['+', '-', '×', '÷'];
+            const op = selectedQuestionType === 'mix'
+                ? ops[Math.floor(Math.random() * ops.length)]
+                : selectedQuestionType;
+            let a, b, answer, category;
+
+            if (op === '+') {
+                a = Math.floor(Math.random() * 25) + 5;
+                b = Math.floor(Math.random() * 25) + 5;
+                answer = a + b;
+                category = 'Penjumlahan';
+            } else if (op === '-') {
+                a = Math.floor(Math.random() * 30) + 15;
+                b = Math.floor(Math.random() * (a - 2)) + 2;
+                answer = a - b;
+                category = 'Pengurangan';
+            } else if (op === '×') {
+                a = Math.floor(Math.random() * 9) + 2;
+                b = Math.floor(Math.random() * 9) + 2;
+                answer = a * b;
+                category = 'Perkalian';
+            } else {
+                b = Math.floor(Math.random() * 8) + 2;
+                answer = Math.floor(Math.random() * 9) + 2;
+                a = b * answer; // Ensure clean integer division
+                category = 'Pembagian';
+            }
+
+            // Generate 3 unique wrong options close to the right answer
+            const choicesSet = new Set([answer]);
+            while (choicesSet.size < 4) {
+                const offset = Math.floor(Math.random() * 9) - 4;
+                const wrong = answer + (offset === 0 ? 5 : offset);
+                if (wrong >= 0) choicesSet.add(wrong);
+            }
+
+            const choices = Array.from(choicesSet).sort(() => Math.random() - 0.5);
+            return { text: `${a} ${op} ${b} = ?`, category, answer, choices };
+        }
+
+        // ===========================
+        // QUIZ & TURN LOGIC
+        // ===========================
+        function startTurn() {
+            isAnsweringLocked = false;
+            renderBoard();
+
+            const turnBadge = document.getElementById('turnBadge');
+            if (currentTurn === 'left') {
+                turnBadge.textContent = `Giliran: ${playerLeft.name} (Kiri ${playerLeft.avatar})`;
+                turnBadge.className = 'font-bold text-base sm:text-lg px-4 py-1.5 rounded-full text-white bg-blue-600 shadow';
+                statusBanner.textContent = `Giliran ${playerLeft.name} (Kiri)! Jawab dalam 30 detik.`;
+            } else {
+                turnBadge.textContent = `Giliran: ${playerRight.name} (Kanan ${playerRight.avatar})`;
+                turnBadge.className = 'font-bold text-base sm:text-lg px-4 py-1.5 rounded-full text-white bg-rose-600 shadow';
+                statusBanner.textContent = `Giliran ${playerRight.name} (Kanan)! Jawab dalam 30 detik.`;
+            }
+
+            const q = generateQuestion();
+            currentCorrectAnswer = q.answer;
+            document.getElementById('questionCategory').textContent = q.category;
+            document.getElementById('questionText').textContent = q.text;
+            document.getElementById('quizFeedback').textContent = '';
+
+            const choicesGrid = document.getElementById('choicesGrid');
+            choicesGrid.innerHTML = '';
+            const btnColors = [
+                'bg-sky-500 hover:bg-sky-400',
+                'bg-violet-500 hover:bg-violet-400',
+                'bg-amber-500 hover:bg-amber-400',
+                'bg-teal-500 hover:bg-teal-400'
+            ];
+
+            q.choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `btn-3d ${btnColors[idx]} text-white font-bold text-2xl sm:text-3xl py-4 rounded-2xl shadow-md`;
+                btn.textContent = choice;
+                btn.onclick = () => submitAnswer(choice, btn);
+                choicesGrid.appendChild(btn);
+            });
+
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = 30;
+            const timerText = document.getElementById('timerText');
+            const timerBar = document.getElementById('timerBar');
+
+            timerText.textContent = timeLeft;
+            timerBar.style.width = '100%';
+            timerBar.className = 'h-full bg-emerald-500 transition-all duration-1000 ease-linear';
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerText.textContent = timeLeft;
+                timerBar.style.width = `${(timeLeft / 30) * 100}%`;
+
+                if (timeLeft <= 10) {
+                    timerBar.className = 'h-full bg-rose-500 transition-all duration-1000 ease-linear';
+                    playSound('tick');
+                } else if (timeLeft <= 20) {
+                    timerBar.className = 'h-full bg-amber-400 transition-all duration-1000 ease-linear';
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleResult(false, true); // Timeout considered wrong
+                }
+            }, 1000);
+        }
+
+        function submitAnswer(selected, btnEl) {
+            if (isAnsweringLocked) return;
+            clearInterval(timerInterval);
+            isAnsweringLocked = true;
+
+            const isCorrect = (selected === currentCorrectAnswer);
+            if (!isCorrect) {
+                btnEl.classList.add('animate-shake', 'ring-4', 'ring-red-600');
+            } else {
+                btnEl.classList.add('ring-4', 'ring-emerald-300', 'scale-105');
+            }
+
+            handleResult(isCorrect, false);
+        }
+
+        function handleResult(isCorrect, isTimeout) {
+            isAnsweringLocked = true;
+            const feedbackEl = document.getElementById('quizFeedback');
+            const isFacing = (posRight - posLeft) === 1;
+
+            if (isCorrect) {
+                playSound('correct');
+                if (currentTurn === 'left') {
+                    if (isFacing) {
+                        posLeft = Math.min(TOTAL_TILES, posLeft + 1);
+                        posRight = Math.min(TOTAL_TILES, posRight + 1);
+                        feedbackEl.textContent = `✅ BENAR! Berhadapan: ${playerLeft.name} maju & ${playerRight.name} mundur!`;
+                    } else {
+                        posLeft = Math.min(TOTAL_TILES, posLeft + 1);
+                        feedbackEl.textContent = `✅ BENAR! ${playerLeft.name} maju 1 kotak!`;
+                    }
+                } else {
+                    if (isFacing) {
+                        posRight = Math.max(1, posRight - 1);
+                        posLeft = Math.max(1, posLeft - 1);
+                        feedbackEl.textContent = `✅ BENAR! Berhadapan: ${playerRight.name} maju & ${playerLeft.name} mundur!`;
+                    } else {
+                        posRight = Math.max(1, posRight - 1);
+                        feedbackEl.textContent = `✅ BENAR! ${playerRight.name} maju 1 kotak!`;
+                    }
+                }
+                feedbackEl.className = 'mt-4 text-center font-bold text-lg text-emerald-600';
+            } else {
+                playSound('wrong');
+                const prefix = isTimeout ? '⏰ Waktu habis!' : `❌ Salah! Jawaban benar: ${currentCorrectAnswer}.`;
+                if (currentTurn === 'left') {
+                    if (isFacing) {
+                        posLeft = Math.max(1, posLeft - 1);
+                        posRight = Math.max(1, posRight - 1);
+                        feedbackEl.textContent = `${prefix} Berhadapan: ${playerLeft.name} mundur & ${playerRight.name} maju!`;
+                    } else if (posLeft > 1) {
+                        posLeft -= 1;
+                        feedbackEl.textContent = `${prefix} ${playerLeft.name} mundur 1 kotak!`;
+                    } else {
+                        feedbackEl.textContent = `${prefix} ${playerLeft.name} tetap di kotak Start.`;
+                    }
+                } else {
+                    if (isFacing) {
+                        posRight = Math.min(TOTAL_TILES, posRight + 1);
+                        posLeft = Math.min(TOTAL_TILES, posLeft + 1);
+                        feedbackEl.textContent = `${prefix} Berhadapan: ${playerRight.name} mundur & ${playerLeft.name} maju!`;
+                    } else if (posRight < TOTAL_TILES) {
+                        posRight += 1;
+                        feedbackEl.textContent = `${prefix} ${playerRight.name} mundur 1 kotak!`;
+                    } else {
+                        feedbackEl.textContent = `${prefix} ${playerRight.name} tetap di kotak Start.`;
+                    }
+                }
+                feedbackEl.className = 'mt-4 text-center font-bold text-lg text-rose-600';
+            }
+
+            renderBoard();
+
+            // Check win condition
+            if (posLeft >= TOTAL_TILES) {
+                setTimeout(() => showWinner(`${playerLeft.name} (Kiri ${playerLeft.avatar})`), 1400);
+                return;
+            }
+            if (posRight <= 1) {
+                setTimeout(() => showWinner(`${playerRight.name} (Kanan ${playerRight.avatar})`), 1400);
+                return;
+            }
+
+            // Switch turn after brief pause
+            setTimeout(() => {
+                currentTurn = currentTurn === 'left' ? 'right' : 'left';
+                startTurn();
+            }, 1800);
+        }
+
+        function showWinner(name) {
+            playSound('win');
+            quizPhase.classList.add('hidden');
+            quizPhase.classList.remove('flex');
+            winnerPhase.classList.remove('hidden');
+            winnerPhase.classList.add('flex');
+            document.getElementById('winnerTitle').textContent = `🎉 ${name} Menang!`;
+            statusBanner.textContent = `Permainan Selesai! Pemenangnya adalah ${name}!`;
+            currentTurn = null;
+            renderBoard();
+        }
+
+        function resetGame() {
+            clearInterval(timerInterval);
+            posLeft = 1;
+            posRight = 10;
+            rpsLeft = null;
+            rpsRight = null;
+            currentTurn = null;
+
+            document.getElementById('leftChoiceLabel').textContent = 'Belum memilih';
+            document.getElementById('rightChoiceLabel').textContent = 'Belum memilih';
+            document.getElementById('rpsResultText').textContent = '';
+            document.getElementById('battleRpsBtn').disabled = true;
+            document.querySelectorAll('.rps-btn-left, .rps-btn-right').forEach(btn => {
+                btn.classList.remove('bg-blue-200', 'bg-rose-200', 'ring-4', 'ring-blue-500', 'ring-rose-500');
+            });
+
+            quizPhase.classList.add('hidden');
+            quizPhase.classList.remove('flex');
+            winnerPhase.classList.add('hidden');
+            winnerPhase.classList.remove('flex');
+            rpsPhase.classList.add('hidden');
+            rpsPhase.classList.remove('flex');
+            setupPhase.classList.remove('hidden');
+            statusBanner.textContent = 'Atur nama & karakter pemain dulu, lalu mulai bermain!';
+
+            renderBoard();
+        }
+
+        document.getElementById('resetGameBtn').addEventListener('click', resetGame);
+
+        // Initial render
+        window.onload = function() {
+            renderBoard();
+        };
+    </script>
+</body>
+</html>
